@@ -15,6 +15,8 @@ router.get('/', (req, res) => {
 router.get('/traffic-summary', analyticsController.getSummary);
 
 router.post('/login', authController.login);
+router.delete('/login', authController.deleteMySession);
+router.delete('/login/:sessionId', authController.deleteMySession);
 
 // --- User & SIS Core Routes ---
 router.get('/user/:sessionId', studentController.getMe);
@@ -35,6 +37,7 @@ router.get('/wrapped/:sessionId', wrappedController.getWrapped);
 
 // --- LMS Crawler Routes ---
 router.get('/courses/:sessionId', coursesController.getCourses);
+router.get('/completion/:sessionId', coursesController.getCompletion);
 router.get('/course/:id/:sessionId', coursesController.getCourseDetails);
 router.get('/mod/:type/:id/:sessionId', coursesController.getModuleDetails);
 router.get('/img/:base64url/:sessionId', imgController.proxyImg);

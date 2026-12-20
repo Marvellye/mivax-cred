@@ -7,7 +7,18 @@ const { handleRouteError } = require('../middleware/error_handler');
 
 const getCourses = async (req, res) => {
   try {
-    const courses = await crawlerService.fetchCoursesViaAjax(req.params.sessionId);
+    const flag = req.query.includeLastAccess ?? req.query.lastAccess;
+    const includeLastAccess = !['false', '0', 'no'].includes(String(flag ?? '').toLowerCase());
+    const courses = await crawlerService.fetchCoursesViaAjax(req.params.sessionId, { includeLastAccess });
+    res.json({ courses });
+  } catch (err) {
+    handleRouteError(err, req.params.sessionId, res);
+  }
+};
+
+const getCompletion = async (req, res) => {
+  try {
+    const courses = await crawlerService.fetchCompletionViaAjax(req.params.sessionId);
     res.json({ courses });
   } catch (err) {
     handleRouteError(err, req.params.sessionId, res);
@@ -77,6 +88,7 @@ const getModuleDetails = async (req, res) => {
 
 module.exports = {
   getCourses,
+  getCompletion,
   getCourseDetails,
   getModuleDetails
 };

@@ -14,7 +14,7 @@
 We combine two worlds to give you the best performance:
 
 - 🏎️ **Light Layer (Axios + Cheerio):** 95% of data routes. Pure HTTP fetching and lightning-fast HTML parsing.
-- 🤖 **Heavy Layer (Playwright):** Only used for the initial secure login to bypass complex redirects and capture session state.
+- 🔐 **Login:** Plain HTTP login replays the SIS → CAS → LMS redirects (about 2–3s) and captures the session state without starting a browser. A persistent Playwright Chromium instance is kept only as a fallback if the CAS bridge changes.
 
 > **Result:** Sub-second response times for courses, grades, and profiles after the initial login!
 
@@ -31,7 +31,7 @@ cd mivax-cred
 # Install components
 npm install
 
-# Setup the browser engine
+# Optional: browser engine for the login fallback
 npx playwright install chromium
 ```
 
@@ -59,7 +59,8 @@ We want you to start building **immediately**. We've included a professional Pos
 ### 🔐 1. Authentication
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/login` | Securely exchange credentials for a session UUID. |
+| `POST` | `/login` | Securely exchange credentials for a session UUID. Replays the CAS redirects over plain HTTP; falls back to a persistent Chromium instance if needed. |
+| `DELETE` | `/login` | Delete a local session file for privacy. Send `{ "sessionId": "..." }` in the body (or `?sessionId=...`). Also accepts `POST /login` with `{ "sessionId": "..." }` or `{ "action": "delete", "sessionId": "..." }`. |
 
 ### 👨‍🎓 2. Student (SIS) Data
 | Method | Endpoint | Description |
@@ -74,7 +75,8 @@ We want you to start building **immediately**. We've included a professional Pos
 ### 📚 3. LMS (Course) Data
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/courses/:sessionId` | Dashboard course list. Each course carries `progressPercent` (0-100, `null` when tracking is off), a parsed `activity` block (`{completed,total,percent,label}`) and `lastAccess` (unix ts, `null` if never opened). |
+| `GET` | `/courses/:sessionId` | Dashboard course list. Each course carries `progressPercent` (0-100, `null` when tracking is off), a parsed `activity` block (`{completed,total,percent,label}`) and `lastAccess` (unix ts, `null` if never opened). The last-access lookup runs in parallel; pass `?lastAccess=false` to skip it. |
+| `GET` | `/completion/:sessionId` | Lightweight completion view: only `{ id, shortname, progressPercent, hasProgress, activity: { completed, total, percent } }` per course. Skips images, instructors, summaries and the last-access lookup. |
 | `GET` | `/course/:id/:sessionId` | Course structure (sections, modules, files). |
 | `GET` | `/mod/:type/:id/:sessionId` | Content details (Video URLs, HTML, Quizzes). |
 | `GET` | `/img/:base64url/:sessionId` | Authenticated proxy for LMS images. |

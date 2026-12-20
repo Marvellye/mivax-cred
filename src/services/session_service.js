@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const { SESSIONS_DIR } = require('../config');
 
+const SESSION_ID_RE = /^[A-Za-z0-9_-]+$/;
+
 class SessionExpiredError extends Error {
   constructor(message = 'Session expired') {
     super(message);
@@ -10,11 +12,39 @@ class SessionExpiredError extends Error {
   }
 }
 
-function getAuthHeaders(sessionId) {
-  const sessionPath = path.join(SESSIONS_DIR, `${sessionId}.json`);
-  if (!fs.existsSync(sessionPath)) return null;
+function isValidSessionId(sessionId) {
+  return typeof sessionId === 'string' && SESSION_ID_RE.test(sessionId);
+}
 
-  const storage = JSON.parse(fs.readFileSync(sessionPath, 'utf8'));
+function getSessionPath(sessionId) {
+  if (!isValidSessionId(sessionId)) return null;
+  return path.join(SESSIONS_DIR, `${sessionId}.json`);
+}
+
+function saveSession(sessionId, storageState) {
+  const sessionPath = getSessionPath(sessionId);
+  if (!sessionPath) throw new Error('Invalid session id');
+  fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+  fs.writeFileSync(sessionPath, JSON.stringify(storageState));
+  return sessionId;
+}
+
+function deleteSession(sessionId) {
+  const sessionPath = getSessionPath(sessionId);
+  if (!sessionPath || !fs.existsSync(sessionPath)) return false;
+  fs.unlinkSync(sessionPath);
+  return true;
+}
+
+function readSession(sessionId) {
+  const sessionPath = getSessionPath(sessionId);
+  if (!sessionPath || !fs.existsSync(sessionPath)) return null;
+  return JSON.parse(fs.readFileSync(sessionPath, 'utf8'));
+}
+
+function getAuthHeaders(sessionId) {
+  const storage = readSession(sessionId);
+  if (!storage) return null;
 
   const cookieStr = storage.cookies
     .filter(c => c.domain.includes('miva.university'))
@@ -30,10 +60,8 @@ function getAuthHeaders(sessionId) {
 }
 
 function getSISAuthHeaders(sessionId) {
-  const sessionPath = path.join(SESSIONS_DIR, `${sessionId}.json`);
-  if (!fs.existsSync(sessionPath)) return null;
-
-  const storage = JSON.parse(fs.readFileSync(sessionPath, 'utf8'));
+  const storage = readSession(sessionId);
+  if (!storage) return null;
 
   // Fallback to empty origins if not available
   const origins = storage.origins || [];
@@ -68,6 +96,11 @@ function getSISAuthHeaders(sessionId) {
 
 module.exports = {
   SessionExpiredError,
+  isValidSessionId,
+  getSessionPath,
+  saveSession,
+  deleteSession,
+  readSession,
   getAuthHeaders,
   getSISAuthHeaders
 };

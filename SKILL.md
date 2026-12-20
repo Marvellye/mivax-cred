@@ -33,6 +33,7 @@ Unlike standard APIs that use `Authorization: Bearer <token>` headers, the MivaX
 | Action    | Method | Endpoint | Description                                 |
 | :-------- | :----- | :------- | :------------------------------------------ |
 | **Login** | `POST` | `/login` | Exchanges LMS credentials for a Session ID. |
+| **Delete session** | `DELETE` | `/login` | Deletes a local session file. Body: `{ "sessionId": "..." }` (or `?sessionId=...`). |
 
 - **Body (JSON):**
   ```json
@@ -102,9 +103,14 @@ _Requires `{sessionId}` in the path. Drill down from Courses -> Course Content -
 
 #### 1. List Courses
 
-- **Endpoint:** `GET /courses/{sessionId}`
+- **Endpoint:** `GET /courses/{sessionId}` (optional `?lastAccess=false` skips the last-opened lookup)
 - **Description:** Retrieves all LMS courses.
 - **Response Mapping:** Returns `courses` (array). Important keys: `id` (this is the `courseId`), `fullname`, `shortname`, `summary` (HTML), `activitydata`.
+
+#### 1b. Lightweight Completion Numbers
+
+- **Endpoint:** `GET /completion/{sessionId}`
+- **Description:** Returns only per-course completion numbers (`id`, `shortname`, `progressPercent`, `hasProgress`, `activity: { completed, total, percent }`) without images, instructors, summaries or the last-access lookup.
 
 #### 2. Get Course Content
 

@@ -30,6 +30,34 @@
             "description": "Exchanges LMS credentials for a Session ID."
           },
           "response": []
+        },
+        {
+          "name": "Delete Session",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"sessionId\": \"{{sessionId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            },
+            "description": "Deletes the local session file from disk."
+          },
+          "response": []
         }
       ]
     },
@@ -207,8 +235,30 @@
             "url": {
               "raw": "{{baseUrl}}/courses/{{sessionId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["courses", "{{sessionId}}"]
-            }
+              "path": ["courses", "{{sessionId}}"],
+              "query": [
+                {
+                  "key": "lastAccess",
+                  "value": "true",
+                  "description": "Set false to skip the last-opened lookup."
+                }
+              ]
+            },
+            "description": "Full LMS course list. Last-access lookup runs in parallel with the course list and can be skipped with lastAccess=false."
+          },
+          "response": []
+        },
+        {
+          "name": "Completion Numbers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/completion/{{sessionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["completion", "{{sessionId}}"]
+            },
+            "description": "Lightweight per-course completion numbers only. Skips images, instructors, summaries and the last-access lookup."
           },
           "response": []
         },
