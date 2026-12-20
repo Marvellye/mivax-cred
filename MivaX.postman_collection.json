@@ -252,6 +252,29 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Year in Review",
+      "item": [
+        {
+          "name": "Wrapped",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/wrapped/{{sessionId}}?year={{year}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["wrapped", "{{sessionId}}"],
+              "query": [
+                { "key": "year", "value": "{{year}}", "description": "Defaults to the current year." },
+                { "key": "lms", "value": "true", "description": "Set false to skip the Moodle crawl." }
+              ]
+            },
+            "description": "Wrapped-style year summary in one JSON payload: identity, ranked courses, CGPA arc, academic archetype, fees paid, LMS activity completion. All year-scoped except lifetime totals."
+          },
+          "response": []
+        }
+      ]
     }
   ],
   "variable": [
@@ -293,6 +316,11 @@
     {
       "key": "encodedUrl",
       "value": "base64_encoded_image_url",
+      "type": "string"
+    },
+    {
+      "key": "year",
+      "value": "2026",
       "type": "string"
     }
   ]

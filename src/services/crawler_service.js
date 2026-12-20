@@ -116,6 +116,49 @@ async function login(username, password) {
   }
 }
 
+/**
+ * Theme returns activitydata as a human string: "4 out of 101 activities completed".
+ * Parse it into structured numbers so clients don't have to regex prose.
+ */
+function parseActivityProgress(label) {
+  if (!label || typeof label !== 'string') return null;
+  const m = label.match(/(\d+)\s*out of\s*(\d+)/i);
+  if (!m) return null;
+  const completed = parseInt(m[1], 10);
+  const total = parseInt(m[2], 10);
+  return {
+    completed,
+    total,
+    percent: total > 0 ? Math.round((completed / total) * 100) : 0,
+    label
+  };
+}
+
+/**
+ * Last-access timestamps (user_lastaccess) come from a different function and only
+ * exist for courses the student has actually opened. Best-effort: never fail the
+ * course list over this.
+ */
+async function fetchTimeAccess(sesskey, auth) {
+  try {
+    const ajaxUrl = `https://lms.miva.university/lib/ajax/service.php?sesskey=${sesskey}&info=core_course_get_recent_courses`;
+    const payload = [{
+      index: 0,
+      methodname: 'core_course_get_recent_courses',
+      args: { userid: 0, limit: 0, offset: 0 }
+    }];
+    const { data } = await axios.post(ajaxUrl, payload, auth);
+    const first = Array.isArray(data) ? data[0] : data;
+    if (!first || first.error || !Array.isArray(first.data)) return {};
+    return first.data.reduce((acc, c) => {
+      if (c && c.id != null && c.timeaccess) acc[c.id] = c.timeaccess;
+      return acc;
+    }, {});
+  } catch {
+    return {};
+  }
+}
+
 async function fetchCoursesViaAjax(sessionId) {
   const auth = getAuthHeaders(sessionId);
   if (!auth) throw new Error('Session not found');
@@ -161,19 +204,39 @@ async function fetchCoursesViaAjax(sessionId) {
     throw new Error(responseData.exception?.message || 'Moodle AJAX error');
   }
 
-  return (responseData.data?.courses || []).map(course => ({
-    id: course.id,
-    startdate: course.startdate,
-    fullname: course.fullname,
-    shortname: course.shortname,
-    summary: course.summary,
-    activitydata: course.activitydata,
-    viewurl: course.viewurl,
-    courseimage: proxyImg(course.courseimage, sessionId)
-  }));
+  const timeaccess = await fetchTimeAccess(sesskey, auth);
+
+  return (responseData.data?.courses || []).map(course => {
+    const activity = parseActivityProgress(course.activitydata);
+    // progress/hasprogress come straight from the theme; null when the course has
+    // completion tracking switched off, which is common on older intakes.
+    const progressPercent = course.hasprogress && course.progress != null
+      ? Number(course.progress)
+      : null;
+
+    return {
+      id: course.id,
+      startdate: course.startdate,
+      enddate: course.enddate,
+      fullname: course.fullname,
+      shortname: course.shortname,
+      summary: course.summary,
+      activitydata: course.activitydata,
+      activity,
+      progressPercent,
+      hasProgress: !!course.hasprogress,
+      instructor: course.instructor || null,
+      instructorcount: course.instructorcount ?? null,
+      lastAccess: timeaccess[course.id] || null,
+      viewurl: course.viewurl,
+      courseimage: proxyImg(course.courseimage, sessionId)
+    };
+  });
 }
 
 module.exports = {
   login,
-  fetchCoursesViaAjax
+  fetchCoursesViaAjax,
+  parseActivityProgress
 };
+

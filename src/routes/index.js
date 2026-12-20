@@ -6,6 +6,7 @@ const vimeoController = require('../controllers/vimeo_controller');
 const imgController = require('../controllers/img_controller');
 const studentController = require('../controllers/student_controller');
 const analyticsController = require('../controllers/analytics_controller');
+const wrappedController = require('../controllers/wrapped_controller');
 
 router.get('/', (req, res) => {
   res.send('MivaX API is running!');
@@ -28,6 +29,9 @@ router.get('/student/transcript/:sessionId', studentController.getFullTranscript
 router.get('/student/transcript/:level/:sessionId', studentController.getTranscript);
 router.get('/student/current-courses/:sessionId', studentController.getCurrentCourses);
 router.get('/student/registration-status/:sessionId', studentController.getRegistrationStatus);
+
+// --- Year in review (Spotify-Wrapped style aggregate) ---
+router.get('/wrapped/:sessionId', wrappedController.getWrapped);
 
 // --- LMS Crawler Routes ---
 router.get('/courses/:sessionId', coursesController.getCourses);

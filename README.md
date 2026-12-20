@@ -74,7 +74,7 @@ We want you to start building **immediately**. We've included a professional Pos
 ### 📚 3. LMS (Course) Data
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/courses/:sessionId` | Dashboard course list with progress. |
+| `GET` | `/courses/:sessionId` | Dashboard course list. Each course carries `progressPercent` (0-100, `null` when tracking is off), a parsed `activity` block (`{completed,total,percent,label}`) and `lastAccess` (unix ts, `null` if never opened). |
 | `GET` | `/course/:id/:sessionId` | Course structure (sections, modules, files). |
 | `GET` | `/mod/:type/:id/:sessionId` | Content details (Video URLs, HTML, Quizzes). |
 | `GET` | `/img/:base64url/:sessionId` | Authenticated proxy for LMS images. |
@@ -104,6 +104,70 @@ Vimeo iframe:
   ]
 }
 ```
+
+### 🎁 5. Year in Review (Wrapped)
+
+One call, one JSON object: everything a "year in review" screen needs, pre-aggregated and
+year-scoped so clients do not re-implement the calendar maths.
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/wrapped/:sessionId?year=2026` | Wrapped-style year summary. `year` defaults to the current year. Add `lms=false` to skip the Moodle crawl. |
+
+```json
+{
+  "year": 2026,
+  "student": {
+    "name": "Ada Obi", "matric_no": "2023/B/SENG/0000", "programme": "BSc. Software Engineering",
+    "faculty": "School of Computing", "level": "400_LEVEL", "cohort": "January 2024 Cohort",
+    "photo": "https://miva-sis-bucket.s3...jpeg", "date_of_birth": "2006-06-29"
+  },
+  "academics": {
+    "cgpa": 4.8, "degree": "First class",
+    "cgpa_start_of_year": 4.87, "cgpa_end_of_year": 4.8,
+    "ytd": { "courses": 15, "graded_courses": 15, "units": 35,
+             "grade_points": 159, "a_count": 10, "average_score": 74.07 },
+    "semesters": [{ "name": "Jan 2024 Cohort 400L Semester 1", "level": "400_LEVEL",
+                    "gpa": 4.29, "status": "COMPLETED", "start": "...", "end": "...", "courses": 7 }],
+    "carryover_semesters": [],
+    "top_courses": [{ "code": "MIVA-SEN 402", "name": "Ethics and Legal Issues...",
+                      "score": 94, "symbol": "A", "unit": 3, "result": "Distinction" }],
+    "hardest_course": { "code": "MIVA-SEN 403", "name": "...", "score": 54, "unit": 2 },
+    "units_completed_total": 135, "units_required": 291, "units_remaining": 156,
+    "personality": { "archetype": "The Closer", "reason": "...", "traits": ["..."] }
+  },
+  "money": { "currency": "NGN", "total": 250000, "count": 2, "owed": 0,
+             "installments": [{ "name": "Installment 1", "amount": 125000, "date": "...", "method": "online" }],
+             "lifetime_paid": 1000000, "lifetime_count": 7 },
+  "notifications": { "total": 9, "unread": 5 },
+  "lms": { "enrolled": 48, "touched": 22,
+           "activities_completed": 411, "activities_total": 4979,
+           "year_courses": 7, "year_activities_completed": 38, "year_activities_total": 656,
+           "courses": [{ "id": 648, "code": "CSC 401", "progressPercent": 1,
+                         "activity": { "completed": 2, "total": 110, "percent": 2, "label": "2 out of 110 activities completed" },
+                         "lastAccess": 1797195131 }] },
+  "generated_at": "2026-12-13T21:00:00.000Z"
+}
+```
+
+**How `year` is applied.** A semester counts when it starts in the target year, or spends
+more than half of its run inside it, so a term running Sep 2025 to Jan 2026 does not leak
+into 2026. Payments and notifications are filtered on their own timestamps.
+`cgpa_start_of_year` is replayed from the transcript rather than stored, and matches
+`summary.overall_cgpa` when run over the full history.
+
+**Notes for integrators.**
+
+- `personality` is a deterministic classification (grade mix, GPA spread, subject families),
+  not a measurement. Safe to display, safe to explain.
+- `lms.year_activities_*` is completion tracking, **not** time spent. Moodle's logstore is
+  not reachable from a student session, so watch time, study hours and login streaks cannot
+  be produced by this API. Label any UI accordingly.
+- `null` progress means the course has completion tracking switched off, which is common on
+  older intakes. Do not read it as zero.
+- Old cohorts often read `0 of N activities`, because tracking was off when they ran. Trust
+  LMS numbers for current and recent semesters only.
+- The LMS crawl adds roughly 5-10s. Pass `lms=false` when you want SIS-only speed.
 
 ---
 
