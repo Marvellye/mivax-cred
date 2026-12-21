@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: dark; --bg:#0e1116; --card:#161b23; --line:#26303c; --text:#e6edf3; --muted:#8b98a5; --accent:#4f8cff; --ok:#2ea043; --err:#d9534f; }
+  * { box-sizing: border-box; }
+  body { margin:0; width:340px; font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  main { padding:16px; }
+  h1 { font-size:15px; margin:0 0 2px; display:flex; align-items:center; gap:8px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#555; flex:none; }
+  .dot.ok { background:var(--ok); } .dot.err { background:var(--err); } .dot.busy { background:var(--accent); }
+  .sub { color:var(--muted); font-size:12.5px; margin:0 0 14px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .label { color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
+  .sid { font:12px ui-monospace,Menlo,Consolas,monospace; word-break:break-all; user-select:all; }
+  .row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  button { flex:1; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:#1d2530; color:var(--text); font-weight:600; font-size:13px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:hover { filter:brightness(1.08); }
+  button:disabled { opacity:.55; cursor:default; }
+  .hint { color:var(--muted); font-size:12px; margin:8px 0 0; }
+  .err { color:#ff8d88; font-size:12px; margin:8px 0 0; word-break:break-word; }
+  details { margin-top:4px; }
+  summary { color:var(--muted); font-size:12px; cursor:pointer; }
+  input { width:100%; margin-top:6px; padding:7px 8px; border-radius:7px; border:1px solid var(--line); background:#0b0f14; color:var(--text); font:12px ui-monospace,Menlo,Consolas,monospace; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="dot" id="dot"></span> MivaX Connect</h1>
+  <p class="sub" id="sub">Checking connection...</p>
+
+  <div class="panel">
+    <div class="label">Session ID</div>
+    <div class="sid" id="sid">Not connected</div>
+    <div class="row">
+      <button id="copyBtn" disabled>Copy</button>
+      <button id="connectBtn" class="primary">Connect now</button>
+    </div>
+    <p class="hint" id="hint">Log in at sis.miva.university once. This extension connects automatically and keeps the MivaX session alive. No password is entered here.</p>
+    <p class="err" id="err" hidden></p>
+  </div>
+
+  <div class="row">
+    <button id="openSis">Open SIS</button>
+    <button id="openMivax">Open MivaX</button>
+  </div>
+
+  <details>
+    <summary>Advanced</summary>
+    <label class="label" style="display:block;margin-top:8px">API base URL</label>
+    <input id="apiBase" value="https://mivax.marvelly.com.ng" spellcheck="false">
+  </details>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

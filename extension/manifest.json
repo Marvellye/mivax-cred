@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "MivaX Connect",
+  "version": "1.0.0",
+  "description": "One-click MivaX session from your logged-in Miva SIS. No password needed.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://sis.miva.university/*",
+    "https://mivax.marvelly.com.ng/*",
+    "http://localhost:3000/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "MivaX Connect",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "content_scripts": [
+    {
+      "matches": ["https://sis.miva.university/*"],
+      "js": ["content_sis.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://mivax.marvelly.com.ng/*", "http://localhost:3000/*"],
+      "js": ["content_mivax.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

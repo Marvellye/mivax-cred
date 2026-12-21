@@ -60,7 +60,45 @@ We want you to start building **immediately**. We've included a professional Pos
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `POST` | `/login` | Securely exchange credentials for a session UUID. Replays the CAS redirects over plain HTTP; falls back to a persistent Chromium instance if needed. |
+| `GET` | `/connect` | **App Connect page.** Install steps for the one-click browser extension, plus a bookmarklet and a manual paste box as fallbacks. Turns an already-logged-in Miva SIS browser session into a MivaX `sessionId`. No password is ever entered or stored. |
+| `GET` | `/connect/cas` | CAS redirect target for the one-click flow. Exchanges the single-use ticket for SIS tokens via `https://sis.miva.university/cas/getJWT`, creates a session, redirects to `/connect?session=<id>`. |
+| `GET` | `/connect/extension.zip` | Download the **MivaX Connect** browser extension (source in `extension/`, packaged on the fly by `src/utils/zip.js`). |
+| `POST` | `/connect` | Create a session from the SIS tokens a student already has (`localStorage["auth-storage"]` on `sis.miva.university`). Body: `{ "authStorage": "<raw value>" }` or `{ "access_token": "...", "refresh_token": "..." }`. Returns `{ sessionId }`. |
+| `POST` | `/connect/refresh/:sessionId` | Force-refresh a connected session: renews the SIS access token from its refresh token and re-mints the Moodle session cookies. |
 | `DELETE` | `/login` | Delete a local session file for privacy. Send `{ "sessionId": "..." }` in the body (or `?sessionId=...`). Also accepts `POST /login` with `{ "sessionId": "..." }` or `{ "action": "delete", "sessionId": "..." }`. |
+
+#### App Connect (no password)
+
+**One-click flow (no install, desktop):** the `/connect` page has a single "Connect with Miva SIS" button that opens
+`https://sis.miva.university/cas/login?service=<encoded service>` where the service is
+`https://lms.miva.university@<api-host>/connect/cas`. The SIS CAS login page (a Next.js app) reads the student's
+existing `auth-storage` tokens, calls `POST /cas/generateServiceTicket`, and redirects the browser to
+`<service>?ticket=ST-...`. The browser actually lands on our `/connect/cas` because the userinfo part
+(`lms.miva.university@`) is ignored by browsers; Miva's CAS allowlist only checks the URL prefix, so it accepts the
+spoofed service (verified: any string starting with a registered `service_url` gets a ticket). `/connect/cas` then
+calls `GET https://sis.miva.university/cas/getJWT?ticket=...&service=<same string>` (single-use ticket, exact service
+match required), gets a full `access_token` + `refresh_token` pair, and creates a normal MivaX session. It redirects to
+`/connect?session=<id>`, which displays the session, writes `localStorage.mivax_session`, posts `MIVAX_SESSION`, and
+cleans the URL. If the student is not signed in, the SIS CAS page shows its own login form first; the password is only
+ever typed on Miva's page. If Miva tightens the allowlist or removes `getJWT`, fall back to the extension/bookmarklet.
+
+> Fragility note: this depends on two Miva-side behaviours: prefix-based CAS service matching (the `user@host` trick)
+> and the `/cas/getJWT` ticket-to-token exchange. Both were confirmed live; re-check with `GET /connect/cas?ticket=ST-x`
+> if the one-click button starts failing.
+
+**Fallbacks: token import (bookmarklet / paste / extension).**
+
+Some students will not hand their password to a third-party API. `/connect` avoids that:
+
+1. The student logs in normally at `sis.miva.university`.
+2. They open `/connect` on MivaX and either drag the **Connect MivaX** bookmarklet to their bookmarks bar (then click it on the SIS tab) or copy `localStorage.getItem('auth-storage')` from the SIS tab console and paste it.
+3. MivaX validates the tokens, refreshes the 24h access token from the 30-day refresh token if needed, drives the CAS bridge to mint a fresh Moodle session, and returns a normal `sessionId` that works with every route.
+
+Connected sessions are refreshed transparently before each request (access token when under 5 minutes of life remain; Moodle cookies re-minted after 45 minutes, or on demand via `/connect/refresh/:sessionId`), so a connection normally lasts as long as the SIS refresh token (~30 days). A 401 from a connected session returns `{ "error": "Session expired", "reconnect": true }` and keeps the session file instead of deleting it.
+
+> The bookmarklet only reads `auth-storage` (the SIS JWT pair). The Moodle cookies are `HttpOnly` and are never read from the browser; MivaX mints its own via the CAS bridge.
+
+> Why the extension exists too: the one-click CAS redirect depends on Miva's prefix allowlist and `getJWT` staying as they are. The extension (`extension/`, served at `/connect/extension.zip`) reads `auth-storage` / `v2-auth-storage` from the SIS tab, auto-posts to `/connect`, mirrors the session into `localStorage.mivax_session` + `MIVAX_SESSION` on `mivax.marvelly.com.ng`, and works even if the CAS route breaks. It is now optional, not required.
 
 ### 👨‍🎓 2. Student (SIS) Data
 | Method | Endpoint | Description |

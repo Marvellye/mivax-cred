@@ -24,6 +24,18 @@ Unlike standard APIs that use `Authorization: Bearer <token>` headers, the MivaX
 4. **Usage:** Append the `sessionId` as a **path parameter** to the end of almost every subsequent API request (e.g., `/user/{sessionId}`).
 5. **Silent Re-Authentication:** If a request fails with an unauthorized or session expired error, do not immediately ask the user. Instead, use the saved `email` and `password` to silently re-run the `POST /login` flow, update the `sessionId` in memory, and retry the failed request.
 
+**Passwordless alternative — App Connect (`POST /connect`):** When a student is wary of sharing their password, do NOT ask for it. Instead:
+
+1. Have them log in normally at `https://sis.miva.university`, then either use the bookmarklet on `GET /connect` or copy `localStorage.getItem('auth-storage')` from that tab's console.
+2. `POST /connect` with `{ "authStorage": "<raw value>" }` (or `{ "access_token", "refresh_token" }`). MivaX validates/refreshes the tokens, drives the CAS bridge to mint a fresh Moodle session, and returns a normal `{ "sessionId" }` that works with every route below.
+3. Connected sessions auto-refresh before requests (access token from the 30-day refresh token; Moodle cookies re-minted when stale). On a 401 with `reconnect: true`, the session file is kept — call `POST /connect/refresh/:sessionId` (or ask the student to reconnect) instead of deleting it.
+
+Never store the student's password when they choose App Connect; the session file then holds only SIS tokens + Moodle cookies.
+
+**One-click option (no install) — CAS redirect (`GET /connect/cas`):** `/connect` has a "Connect with Miva SIS" button linking to `https://sis.miva.university/cas/login?service=https%3A%2F%2Flms.miva.university%40<host>%2Fconnect%2Fcas`. The SIS CAS page (Next.js) reads the student's `auth-storage`, calls `/cas/generateServiceTicket`, and redirects to `<service>?ticket=...`; browsers ignore the `lms.miva.university@` userinfo so the request lands on our `/connect/cas`. Miva's CAS allowlist is prefix-based (any string starting with a registered `service_url` is accepted), and `GET https://sis.miva.university/cas/getJWT?ticket=...&service=...` exchanges the single-use ticket for a full `access_token`+`refresh_token` pair (technically, this is the SIS's own token endpoint). `/connect/cas` uses it, creates a session, and redirects to `/connect?session=<id>` which shows the sessionId, writes `localStorage.mivax_session`, and posts `MIVAX_SESSION`. Fragile: depends on Miva keeping prefix matching and `getJWT`.
+
+**Fallback — MivaX Connect extension (`extension/`):** the zero-typing path if the CAS one-click breaks. MV3 extension; content script on `sis.miva.university` reads `auth-storage`/`v2-auth-storage` and auto-posts to `/connect`; toolbar badge shows `ON`; popup copies the `sessionId` or reconnects; on `mivax.marvelly.com.ng` it mirrors `sessionId` into `localStorage.mivax_session` + `MIVAX_SESSION` postMessage. Download via `GET /connect/extension.zip`. Bookmarklet and paste box remain on `/connect` as last resorts.
+
 ---
 
 ## 3. Available Endpoints & Data Schemas

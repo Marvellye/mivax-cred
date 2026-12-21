@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect MivaX</title>
+<style>
+  :root { color-scheme: dark; --bg:#0e1116; --card:#161b23; --line:#26303c; --text:#e6edf3; --muted:#8b98a5; --accent:#4f8cff; --ok:#2ea043; --err:#d9534f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 18px; }
+  .card.primary { border-color: var(--accent); }
+  .card h2 { font-size: 16px; margin: 0 0 10px; display:flex; align-items:center; gap:10px; }
+  .num { display:inline-flex; width:24px; height:24px; align-items:center; justify-content:center; border-radius:50%; background:var(--accent); color:#fff; font-size:13px; font-weight:600; flex:none; }
+  .tag { font-size:11px; text-transform:uppercase; letter-spacing:.05em; background:var(--accent); color:#fff; border-radius:99px; padding:2px 8px; font-weight:700; }
+  a { color: var(--accent); }
+  .btn, .bookmarklet { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:8px; border:1px solid var(--line); background:#1d2530; color:var(--text); font-weight:600; font-size:14px; text-decoration:none; cursor:pointer; }
+  .btn:hover, .bookmarklet:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color:#fff; }
+  .btn.big { font-size:15px; padding:13px 22px; }
+  .bookmarklet { background:#2a3542; }
+  ol.steps { margin: 8px 0 0; padding-left: 22px; }
+  ol.steps li { margin-bottom: 6px; }
+  textarea { width:100%; min-height:92px; background:#0b0f14; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; resize:vertical; }
+  code, pre { font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  pre { background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; margin:8px 0 0; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  .muted { color: var(--muted); font-size:13px; }
+  .result { display:none; margin-top:14px; padding:14px; border-radius:8px; border:1px solid var(--line); background:#0b0f14; }
+  .result.ok { display:block; border-color: var(--ok); }
+  .result.err { display:block; border-color: var(--err); }
+  .result .sid { font: 13px ui-monospace,Menlo,Consolas,monospace; word-break: break-all; margin:6px 0 10px; }
+  .fine { color: var(--muted); font-size:12px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Connect MivaX</h1>
+  <p class="sub">No password, no extension, one click. MivaX borrows the login you already have on the Miva SIS and turns it into a MivaX session. Your password stays on Miva's own login page and is never sent to MivaX.</p>
+
+  <div class="card primary">
+    <h2><span class="num">1</span> Connect with Miva SIS <span class="tag">one click</span></h2>
+    <p class="muted" style="margin:0 0 14px">You will be taken to the Miva SIS. If you are already signed in there, you come straight back connected. If not, sign in on the SIS page as usual.</p>
+    <a class="btn primary big" id="oneClick" href="#">Connect with Miva SIS</a>
+    <p class="fine">Only works on a desktop browser where you can sign in to the SIS. On a phone, use the paste option at the bottom.</p>
+  </div>
+
+  <div class="result" id="result">
+    <div id="resultTitle" style="font-weight:600"></div>
+    <div class="sid" id="resultSid"></div>
+    <div id="resultHint" class="muted"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span> Or let the extension do it automatically <span class="tag">install once</span></h2>
+    <p class="muted" style="margin:0 0 10px">For students who connect often. After a one-time install you never click Connect again: the toolbar icon turns <b>ON</b> by itself every time you are signed in at <a href="https://sis.miva.university" target="_blank" rel="noopener">sis.miva.university</a>.</p>
+    <ol class="steps">
+      <li><a class="btn" href="/connect/extension.zip" download>Download extension (.zip)</a> and unzip it into a folder you keep.</li>
+      <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <b>Developer mode</b>, click <b>Load unpacked</b>, and pick the unzipped <code>extension</code> folder.</li>
+      <li>Pin <b>MivaX Connect</b> to the toolbar. Log in at the SIS; the icon turns <b>ON</b> by itself. Click it to copy your <code>sessionId</code>.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span> No install, no extension: bookmarklet</h2>
+    <p class="muted" style="margin:0 0 12px">Drag this button to your bookmarks bar. On your open <b>sis.miva.university</b> tab, click the bookmark once. It sends your existing login tokens to MivaX and shows your <code>sessionId</code>.</p>
+    <a class="bookmarklet" id="bookmarklet" href="#" title="Drag me to the bookmarks bar">Connect MivaX</a>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">4</span> Last resort: paste your login data (phones)</h2>
+    <p class="muted" style="margin:0 0 8px">On the <b>sis.miva.university</b> tab, open the browser console (F12 → Console), run this line, and paste what it copies below:</p>
+    <pre>copy(localStorage.getItem('auth-storage'))</pre>
+    <textarea id="raw" placeholder='Paste the value copied from localStorage "auth-storage" here'></textarea>
+    <div class="row">
+      <button class="btn" id="connectBtn">Connect</button>
+      <span class="muted">Token data goes straight to the MivaX API over HTTPS.</span>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var API = location.origin;
+  var SIS_ORIGIN = 'https://sis.miva.university';
+
+  var rawEl = document.getElementById('raw');
+  var resultEl = document.getElementById('result');
+  var titleEl = document.getElementById('resultTitle');
+  var sidEl = document.getElementById('resultSid');
+  var hintEl = document.getElementById('resultHint');
+
+  function show(kind, title, sid, hint) {
+    resultEl.className = 'result ' + kind;
+    titleEl.textContent = title;
+    sidEl.textContent = sid || '';
+    sidEl.style.display = sid ? 'block' : 'none';
+    hintEl.textContent = hint || '';
+    if (title) resultEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // --- Option 1: one-click CAS redirect -----------------------------------
+  var service = 'https://lms.miva.university@' + location.host + '/connect/cas';
+  document.getElementById('oneClick').setAttribute('href', SIS_ORIGIN + '/cas/login?service=' + encodeURIComponent(service));
+
+  // Return leg: /connect/cas redirects here with ?session=<id>
+  var params = new URLSearchParams(location.search);
+  var sessionFromCas = params.get('session');
+  if (sessionFromCas) {
+    history.replaceState(null, '', location.pathname);
+    show('ok', 'Connected. Use this sessionId with the MivaX API:', sessionFromCas, 'It also lives in localStorage.mivax_session on this site. Save it somewhere private; it renews itself while your SIS login is valid (about 30 days).');
+    try { localStorage.setItem('mivax_session', sessionFromCas); } catch (e) {}
+    try { window.postMessage({ type: 'MIVAX_SESSION', sessionId: sessionFromCas }, '*'); } catch (e) {}
+    try { navigator.clipboard.writeText(sessionFromCas).then(function () { hintEl.textContent += ' Copied to clipboard.'; }).catch(function () {}); } catch (e) {}
+  }
+
+  // --- Option 3: bookmarklet (built against this host) ---------------------
+  var bm = "javascript:(async()=>{try{var a=localStorage.getItem('auth-storage')||localStorage.getItem('v2-auth-storage');if(!a){alert('Not logged in. Open sis.miva.university, sign in, then click this bookmark again.');return;}var r=await fetch('" + API + "/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authStorage:a})});var d=await r.json();if(d.sessionId){try{await navigator.clipboard.writeText(d.sessionId)}catch(e){}prompt('MivaX connected. Session ID (copied):',d.sessionId);}else{alert('Connect failed: '+(d.error||('HTTP '+r.status)));}}catch(e){alert('Connect failed from this page: '+e.message)}})()";
+  var bmLink = document.getElementById('bookmarklet');
+  bmLink.setAttribute('href', bm);
+  bmLink.addEventListener('click', function (e) { e.preventDefault(); alert('Drag this button to your bookmarks bar instead of clicking it here.'); });
+
+  // --- Option 4: paste ------------------------------------------------------
+  async function connect(raw) {
+    var res;
+    try {
+      res = await fetch(API + '/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authStorage: raw })
+      });
+    } catch (e) {
+      show('err', 'Could not reach MivaX', '', e.message);
+      return;
+    }
+    var data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (res.ok && data.sessionId) {
+      show('ok', 'Connected. Use this sessionId with the MivaX API:', data.sessionId, 'Save it somewhere private. It works like the sessionId from /login and stays alive while your SIS refresh token is valid (about 30 days).');
+      try { localStorage.setItem('mivax_session', data.sessionId); } catch (e) {}
+      try { await navigator.clipboard.writeText(data.sessionId); hintEl.textContent += ' Copied to clipboard.'; } catch (e) {}
+    } else {
+      show('err', 'Connect failed', '', (data.error || ('HTTP ' + res.status)) + '. Make sure you are logged in at sis.miva.university and that you copied the full auth-storage value.');
+    }
+  }
+
+  document.getElementById('connectBtn').addEventListener('click', function () {
+    var raw = rawEl.value.trim();
+    if (!raw) return show('err', 'Nothing to connect', '', 'Paste the auth-storage value first.');
+    connect(raw);
+  });
+
+  // Supporting the bookmarklet fallback that opens this page with #t=<base64>
+  try {
+    var m = location.hash.match(/^#t=(.+)$/);
+    if (m) {
+      var decoded = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
+      rawEl.value = decoded;
+      history.replaceState(null, '', location.pathname);
+      connect(decoded);
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

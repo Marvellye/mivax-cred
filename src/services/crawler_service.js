@@ -364,6 +364,32 @@ async function loginWithBrowser(authData) {
   }
 }
 
+/**
+ * Establish a session from SIS tokens the student already holds in their browser
+ * (localStorage `auth-storage` on sis.miva.university). No password is involved:
+ * the same CAS bridge that login() uses is driven purely by the existing tokens.
+ */
+async function connectWithTokens(accessToken, refreshToken) {
+  const storageState = await loginViaHttp({
+    data: { access_token: accessToken, refresh_token: refreshToken }
+  });
+  storageState.mivax = { connect: true, moodleMintedAt: Date.now() };
+  const sessionId = crypto.randomUUID();
+  saveSession(sessionId, storageState);
+  return sessionId;
+}
+
+/**
+ * Mint a fresh set of Moodle cookies (MoodleSession etc.) for an existing token
+ * pair. Used to keep a connected session alive without asking for a password.
+ */
+async function mintMoodleCookies(accessToken, refreshToken) {
+  const storageState = await loginViaHttp({
+    data: { access_token: accessToken, refresh_token: refreshToken }
+  });
+  return storageState.cookies;
+}
+
 async function login(username, password) {
   const authData = await fetchLoginTokens(username, password);
 
@@ -545,6 +571,8 @@ async function fetchCompletionViaAjax(sessionId) {
 
 module.exports = {
   login,
+  connectWithTokens,
+  mintMoodleCookies,
   fetchCoursesViaAjax,
   fetchCompletionViaAjax,
   parseActivityProgress
