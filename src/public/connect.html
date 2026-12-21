@@ -102,18 +102,56 @@
     if (title) resultEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  // --- Front-end integration: popup + postMessage --------------------------
+  var params = new URLSearchParams(location.search);
+  var requestedOrigin = params.get('origin');
+  // Remember the opener's origin across the SIS CAS round-trip. sessionStorage
+  // survives same-tab navigations to other origins, so the return leg still
+  // knows where to post the session.
+  try {
+    if (requestedOrigin) sessionStorage.setItem('mivax_origin', requestedOrigin);
+    else requestedOrigin = sessionStorage.getItem('mivax_origin');
+  } catch (e) {}
+  var targetOrigin = location.origin;
+  var configPromise = fetch(API + '/connect/config')
+    .then(function (r) { return r.json(); })
+    .then(function (cfg) {
+      if (requestedOrigin && cfg && Array.isArray(cfg.allowedOrigins) && cfg.allowedOrigins.indexOf(requestedOrigin) !== -1) {
+        targetOrigin = requestedOrigin;
+      }
+      return targetOrigin;
+    })
+    .catch(function () { return targetOrigin; });
+
+  function notifySession(sid) {
+    // Same-origin apps: window message (localStorage.mivax_session is set by callers).
+    try { window.postMessage({ type: 'MIVAX_SESSION', sessionId: sid }, '*'); } catch (e) {}
+    // App-embedded popup: hand the session to window.opener and close.
+    if (window.opener) {
+      configPromise.then(function () {
+        try { window.opener.postMessage({ type: 'MIVAX_SESSION', sessionId: sid }, targetOrigin); } catch (e) {}
+        setTimeout(function () { try { window.close(); } catch (e) {} }, 900);
+      });
+    }
+  }
+
   // --- Option 1: one-click CAS redirect -----------------------------------
   var service = 'https://lms.miva.university@' + location.host + '/connect/cas';
-  document.getElementById('oneClick').setAttribute('href', SIS_ORIGIN + '/cas/login?service=' + encodeURIComponent(service));
+  var oneClickUrl = SIS_ORIGIN + '/cas/login?service=' + encodeURIComponent(service);
+  document.getElementById('oneClick').setAttribute('href', oneClickUrl);
+
+  // Opened by an app popup: jump straight to the SIS.
+  if (params.get('autostart') === '1' && !params.get('session')) {
+    location.replace(oneClickUrl);
+  }
 
   // Return leg: /connect/cas redirects here with ?session=<id>
-  var params = new URLSearchParams(location.search);
   var sessionFromCas = params.get('session');
   if (sessionFromCas) {
     history.replaceState(null, '', location.pathname);
     show('ok', 'Connected. Use this sessionId with the MivaX API:', sessionFromCas, 'It also lives in localStorage.mivax_session on this site. Save it somewhere private; it renews itself while your SIS login is valid (about 30 days).');
     try { localStorage.setItem('mivax_session', sessionFromCas); } catch (e) {}
-    try { window.postMessage({ type: 'MIVAX_SESSION', sessionId: sessionFromCas }, '*'); } catch (e) {}
+    notifySession(sessionFromCas);
     try { navigator.clipboard.writeText(sessionFromCas).then(function () { hintEl.textContent += ' Copied to clipboard.'; }).catch(function () {}); } catch (e) {}
   }
 
@@ -141,6 +179,7 @@
     if (res.ok && data.sessionId) {
       show('ok', 'Connected. Use this sessionId with the MivaX API:', data.sessionId, 'Save it somewhere private. It works like the sessionId from /login and stays alive while your SIS refresh token is valid (about 30 days).');
       try { localStorage.setItem('mivax_session', data.sessionId); } catch (e) {}
+      notifySession(data.sessionId);
       try { await navigator.clipboard.writeText(data.sessionId); hintEl.textContent += ' Copied to clipboard.'; } catch (e) {}
     } else {
       show('err', 'Connect failed', '', (data.error || ('HTTP ' + res.status)) + '. Make sure you are logged in at sis.miva.university and that you copied the full auth-storage value.');

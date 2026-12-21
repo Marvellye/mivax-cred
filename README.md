@@ -62,6 +62,8 @@ We want you to start building **immediately**. We've included a professional Pos
 | `POST` | `/login` | Securely exchange credentials for a session UUID. Replays the CAS redirects over plain HTTP; falls back to a persistent Chromium instance if needed. |
 | `GET` | `/connect` | **App Connect page.** Install steps for the one-click browser extension, plus a bookmarklet and a manual paste box as fallbacks. Turns an already-logged-in Miva SIS browser session into a MivaX `sessionId`. No password is ever entered or stored. |
 | `GET` | `/connect/cas` | CAS redirect target for the one-click flow. Exchanges the single-use ticket for SIS tokens via `https://sis.miva.university/cas/getJWT`, creates a session, redirects to `/connect?session=<id>`. |
+| `GET` | `/connect/mivax-connect.js` | Drop-in browser SDK. `<script src=".../connect/mivax-connect.js">` then `await MivaXConnect.connect()` → resolves with a `sessionId` (opens the one-click popup). |
+| `GET` | `/connect/config` | Returns `{ allowedOrigins }` from `CONNECT_ALLOWED_ORIGINS`; used by the connect page to decide where it may post a session. |
 | `GET` | `/connect/extension.zip` | Download the **MivaX Connect** browser extension (source in `extension/`, packaged on the fly by `src/utils/zip.js`). |
 | `POST` | `/connect` | Create a session from the SIS tokens a student already has (`localStorage["auth-storage"]` on `sis.miva.university`). Body: `{ "authStorage": "<raw value>" }` or `{ "access_token": "...", "refresh_token": "..." }`. Returns `{ sessionId }`. |
 | `POST` | `/connect/refresh/:sessionId` | Force-refresh a connected session: renews the SIS access token from its refresh token and re-mints the Moodle session cookies. |
@@ -85,6 +87,36 @@ ever typed on Miva's page. If Miva tightens the allowlist or removes `getJWT`, f
 > Fragility note: this depends on two Miva-side behaviours: prefix-based CAS service matching (the `user@host` trick)
 > and the `/cas/getJWT` ticket-to-token exchange. Both were confirmed live; re-check with `GET /connect/cas?ticket=ST-x`
 > if the one-click button starts failing.
+
+#### Front-end integration
+
+Any browser app can replace its `POST /login` form with one call:
+
+```html
+<script src="https://mivax.marvelly.com.ng/connect/mivax-connect.js"></script>
+<script>
+  const sessionId = await MivaXConnect.connect();
+  // use sessionId exactly like the one returned by POST /login:
+  // fetch(`https://mivax.marvelly.com.ng/user/${sessionId}`)
+</script>
+```
+
+Or without the SDK, open the popup yourself and listen:
+
+```js
+const popup = window.open(`https://mivax.marvelly.com.ng/connect?origin=${encodeURIComponent(location.origin)}&autostart=1`, 'mivax-connect', 'width=520,height=680');
+window.addEventListener('message', e => {
+  if (e.origin !== 'https://mivax.marvelly.com.ng') return;
+  if (e.data?.type === 'MIVAX_SESSION') { /* e.data.sessionId */ }
+  if (e.data?.type === 'MIVAX_CONNECT_ERROR') { /* e.data.error */ }
+});
+```
+
+- **Origin allowlist:** the API only posts a `sessionId` to app origins listed in `CONNECT_ALLOWED_ORIGINS` (comma-separated env var, e.g. `https://app.example.com,https://beta.example.com`). Apps served from the same origin as the API (`mivax.marvelly.com.ng`) need no entry.
+- **What happens:** popup opens `/connect?origin=<app>&autostart=1`, jumps to the SIS CAS login (one click if the student is signed in, otherwise Miva's own login form), returns to `/connect?session=<id>`, posts `{ type: 'MIVAX_SESSION', sessionId }` to the opener, and the SDK closes the popup and resolves. Failures post `{ type: 'MIVAX_CONNECT_ERROR', error }`.
+- **Reusing the session:** store the `sessionId` (localStorage) and pass it in the path as usual. Connected sessions self-renew. If a call answers `401` with `{ "error": "Session expired", "reconnect": true }`, call `MivaXConnect.connect()` again; `DELETE /login?sessionId=...` forgets a session.
+- **Same-origin apps:** the `/connect` page also writes `localStorage.mivax_session` and posts a `MIVAX_SESSION` window message on `mivax.marvelly.com.ng`, so a same-origin front-end can just link to `/connect` (no popup code needed).
+- **Non-browser clients** (CLIs, bots, servers) cannot do the CAS redirect; keep using `POST /login` with credentials.
 
 **Fallbacks: token import (bookmarklet / paste / extension).**
 

@@ -76,11 +76,15 @@ const refreshConnectedSession = async (req, res) => {
 const casConnect = async (req, res) => {
   const ticket = req.query.ticket || req.query.ST;
   const fail = (status, message) => {
+    const text = String(message || 'Could not complete the connect.');
+    const jsText = JSON.stringify(text).replace(/</g, '\\u003c');
     res.status(status).type('html').send(
       '<!doctype html><html><head><meta charset="utf-8"><title>Connect failed</title>' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<style>body{font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;background:#0e1116;color:#e6edf3;max-width:560px;margin:60px auto;padding:0 20px}a{color:#4f8cff}</style></head><body>' +
-      `<h2>Connect failed</h2><p>${String(message).replace(/[<>&]/g, '')}</p><p><a href="/connect">Back to Connect</a></p></body></html>`
+      `<h2>Connect failed</h2><p>${text.replace(/[<>&]/g, '')}</p><p><a href="/connect">Back to Connect</a></p>` +
+      `<script>try{if(window.opener){window.opener.postMessage({type:'MIVAX_CONNECT_ERROR',error:${jsText}},'*');}}catch(e){}</script>` +
+      '</body></html>'
     );
   };
 

@@ -9,6 +9,7 @@ const studentController = require('../controllers/student_controller');
 const analyticsController = require('../controllers/analytics_controller');
 const wrappedController = require('../controllers/wrapped_controller');
 const sessionRefresh = require('../middleware/session_refresh');
+const { CONNECT_ALLOWED_ORIGINS } = require('../config');
 
 router.get('/', (req, res) => {
   res.send('MivaX API is running!');
@@ -23,6 +24,14 @@ router.delete('/login/:sessionId', authController.deleteMySession);
 // --- App Connect (token-based session, no password) ---
 router.get('/connect', (req, res) => {
   res.sendFile(path.join(__dirname, '../public/connect.html'));
+});
+router.get('/connect/config', (req, res) => {
+  res.json({ allowedOrigins: CONNECT_ALLOWED_ORIGINS });
+});
+router.get('/connect/mivax-connect.js', (req, res) => {
+  res.type('application/javascript');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.sendFile(path.join(__dirname, '../public/mivax-connect.js'));
 });
 router.get('/connect/extension.zip', (req, res) => {
   const { buildZipFromDir } = require('../utils/zip');
