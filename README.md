@@ -71,7 +71,7 @@ We want you to start building **immediately**. We've included a professional Pos
 
 #### App Connect (no password)
 
-**One-click flow (no install, desktop):** the `/connect` page has a single "Connect with Miva SIS" button that opens
+**One-click flow (no install, any browser including mobile):** the `/connect` page has a single "Connect with Miva SIS" button that opens
 `https://sis.miva.university/cas/login?service=<encoded service>` where the service is
 `https://lms.miva.university@<api-host>/connect/cas`. The SIS CAS login page (a Next.js app) reads the student's
 existing `auth-storage` tokens, calls `POST /cas/generateServiceTicket`, and redirects the browser to
@@ -116,6 +116,21 @@ window.addEventListener('message', e => {
 - **What happens:** popup opens `/connect?origin=<app>&autostart=1`, jumps to the SIS CAS login (one click if the student is signed in, otherwise Miva's own login form), returns to `/connect?session=<id>`, posts `{ type: 'MIVAX_SESSION', sessionId }` to the opener, and the SDK closes the popup and resolves. Failures post `{ type: 'MIVAX_CONNECT_ERROR', error }`.
 - **Reusing the session:** store the `sessionId` (localStorage) and pass it in the path as usual. Connected sessions self-renew. If a call answers `401` with `{ "error": "Session expired", "reconnect": true }`, call `MivaXConnect.connect()` again; `DELETE /login?sessionId=...` forgets a session.
 - **Same-origin apps:** the `/connect` page also writes `localStorage.mivax_session` and posts a `MIVAX_SESSION` window message on `mivax.marvelly.com.ng`, so a same-origin front-end can just link to `/connect` (no popup code needed).
+- **Mobile / no popups (same-tab flow):** popups and `window.opener` are unreliable on mobile browsers and webviews. Use `MivaXConnect.redirect()` instead: it sends the tab through the SIS login and returns to your page with `#mivax_session=<id>` in the URL fragment (fragments are never sent to a server).
+
+  ```js
+  // On app load
+  const fromUrl = MivaXConnect.sessionFromUrl();          // reads + cleans the fragment
+  let sid = fromUrl || localStorage.getItem('mivax_sid');
+  if (!sid) {
+    MivaXConnect.redirect({ returnTo: location.href });   // goes to SIS, comes back here
+  } else {
+    localStorage.setItem('mivax_sid', sid);
+    // use sid as usual
+  }
+  ```
+
+  `returnTo` must be on the API origin or an origin in `CONNECT_ALLOWED_ORIGINS`; the connect page stores it only in the tab's `sessionStorage` across the SIS round trip. The plain `/connect` page itself also works on phones: the one-click button navigates the same tab, with no popup involved. Only the extension (Chrome/Edge desktop) and the console-paste fallback (needs DevTools) are desktop-only.
 - **Non-browser clients** (CLIs, bots, servers) cannot do the CAS redirect; keep using `POST /login` with credentials.
 
 **Fallbacks: token import (bookmarklet / paste / extension).**

@@ -45,7 +45,7 @@
     <h2><span class="num">1</span> Connect with Miva SIS <span class="tag">one click</span></h2>
     <p class="muted" style="margin:0 0 14px">You will be taken to the Miva SIS. If you are already signed in there, you come straight back connected. If not, sign in on the SIS page as usual.</p>
     <a class="btn primary big" id="oneClick" href="#">Connect with Miva SIS</a>
-    <p class="fine">Only works on a desktop browser where you can sign in to the SIS. On a phone, use the paste option at the bottom.</p>
+    <p class="fine">Works in any normal browser, phones included: the SIS login opens in this same tab, so no popup is needed. If you opened this inside an in-app browser (WhatsApp, Instagram, etc.), copy the link into Chrome or Safari first.</p>
   </div>
 
   <div class="result" id="result">
@@ -71,8 +71,8 @@
   </div>
 
   <div class="card">
-    <h2><span class="num">4</span> Last resort: paste your login data (phones)</h2>
-    <p class="muted" style="margin:0 0 8px">On the <b>sis.miva.university</b> tab, open the browser console (F12 → Console), run this line, and paste what it copies below:</p>
+    <h2><span class="num">4</span> Last resort: paste your login data (desktop only)</h2>
+    <p class="muted" style="margin:0 0 8px">Needs a desktop browser with DevTools. On the <b>sis.miva.university</b> tab, open the browser console (F12 → Console), run this line, and paste what it copies below:</p>
     <pre>copy(localStorage.getItem('auth-storage'))</pre>
     <textarea id="raw" placeholder='Paste the value copied from localStorage "auth-storage" here'></textarea>
     <div class="row">
@@ -105,23 +105,32 @@
   // --- Front-end integration: popup + postMessage --------------------------
   var params = new URLSearchParams(location.search);
   var requestedOrigin = params.get('origin');
-  // Remember the opener's origin across the SIS CAS round-trip. sessionStorage
-  // survives same-tab navigations to other origins, so the return leg still
-  // knows where to post the session.
+  var requestedReturnTo = params.get('returnTo');
+  // Remember the opener's origin and return target across the SIS CAS
+  // round-trip. sessionStorage survives same-tab navigations to other origins,
+  // so the return leg still knows where to send the session.
   try {
     if (requestedOrigin) sessionStorage.setItem('mivax_origin', requestedOrigin);
     else requestedOrigin = sessionStorage.getItem('mivax_origin');
+    if (requestedReturnTo) sessionStorage.setItem('mivax_return_to', requestedReturnTo);
+    else requestedReturnTo = sessionStorage.getItem('mivax_return_to');
   } catch (e) {}
-  var targetOrigin = location.origin;
+  var resolved = { origin: location.origin, returnTo: null };
   var configPromise = fetch(API + '/connect/config')
     .then(function (r) { return r.json(); })
     .then(function (cfg) {
-      if (requestedOrigin && cfg && Array.isArray(cfg.allowedOrigins) && cfg.allowedOrigins.indexOf(requestedOrigin) !== -1) {
-        targetOrigin = requestedOrigin;
+      var allowed = (cfg && Array.isArray(cfg.allowedOrigins)) ? cfg.allowedOrigins : [];
+      var originOk = !!requestedOrigin && (requestedOrigin === location.origin || allowed.indexOf(requestedOrigin) !== -1);
+      if (originOk) resolved.origin = requestedOrigin;
+      if (requestedReturnTo) {
+        try {
+          var u = new URL(requestedReturnTo);
+          if (u.origin === location.origin || (originOk && u.origin === requestedOrigin)) resolved.returnTo = u.toString();
+        } catch (e) {}
       }
-      return targetOrigin;
+      return resolved;
     })
-    .catch(function () { return targetOrigin; });
+    .catch(function () { return resolved; });
 
   function notifySession(sid) {
     // Same-origin apps: window message (localStorage.mivax_session is set by callers).
@@ -129,7 +138,7 @@
     // App-embedded popup: hand the session to window.opener and close.
     if (window.opener) {
       configPromise.then(function () {
-        try { window.opener.postMessage({ type: 'MIVAX_SESSION', sessionId: sid }, targetOrigin); } catch (e) {}
+        try { window.opener.postMessage({ type: 'MIVAX_SESSION', sessionId: sid }, resolved.origin); } catch (e) {}
         setTimeout(function () { try { window.close(); } catch (e) {} }, 900);
       });
     }
@@ -152,6 +161,15 @@
     show('ok', 'Connected. Use this sessionId with the MivaX API:', sessionFromCas, 'It also lives in localStorage.mivax_session on this site. Save it somewhere private; it renews itself while your SIS login is valid (about 30 days).');
     try { localStorage.setItem('mivax_session', sessionFromCas); } catch (e) {}
     notifySession(sessionFromCas);
+    // Full-tab integration (mobile friendly): go back to the app with the
+    // session in the URL fragment (fragments are never sent to servers).
+    configPromise.then(function (r) {
+      try { sessionStorage.removeItem('mivax_return_to'); sessionStorage.removeItem('mivax_origin'); } catch (e) {}
+      if (r.returnTo) {
+        var sep = r.returnTo.indexOf('#') === -1 ? '#' : '&';
+        location.replace(r.returnTo + sep + 'mivax_session=' + encodeURIComponent(sessionFromCas));
+      }
+    });
     try { navigator.clipboard.writeText(sessionFromCas).then(function () { hintEl.textContent += ' Copied to clipboard.'; }).catch(function () {}); } catch (e) {}
   }
 

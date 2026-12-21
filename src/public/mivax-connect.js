@@ -11,6 +11,11 @@
  * Options:
  *   apiBase {string} default 'https://mivax.marvelly.com.ng' (use your own origin if same-site)
  *
+ * Mobile / no-popup flow:
+ *   const existing = MivaXConnect.sessionFromUrl() || localStorage.getItem('mivax_sid');
+ *   if (!existing) MivaXConnect.redirect({ returnTo: location.href });
+ *   // on return: MivaXConnect.sessionFromUrl() gives the sessionId (and cleans the URL)
+ *
  * Notes for app authors:
  *   - The origin of the page calling connect() must be listed in the API's
  *     CONNECT_ALLOWED_ORIGINS env var (comma separated), unless your app runs
@@ -85,7 +90,57 @@
     });
   }
 
-  var api = { connect: connect, version: '1.0.0' };
+  /**
+   * Same-tab flow for mobile browsers and webviews where popups are unreliable.
+   * Navigates the current tab through the SIS login and returns to `returnTo`
+   * (default: the current URL) with `#mivax_session=<id>` appended to the
+   * fragment. Read it on return with MivaXConnect.sessionFromUrl().
+   */
+  function redirect(options) {
+    var opts = options || {};
+    var apiBase = String(opts.apiBase || 'https://mivax.marvelly.com.ng').replace(/\/+$/, '');
+    var loc = global.location;
+    var returnTo = opts.returnTo || (loc.origin + loc.pathname + loc.search);
+    loc.href = apiBase + '/connect?origin=' + encodeURIComponent(loc.origin) +
+      '&returnTo=' + encodeURIComponent(returnTo) + '&autostart=1';
+  }
+
+  /**
+   * Returns the sessionId the redirect flow appended to the URL fragment, and
+   * cleans it out of the address bar / history. Returns null when absent.
+   */
+  function sessionFromUrl() {
+    var loc = global.location;
+    var hash = String(loc.hash || '').replace(/^#/, '');
+    var query = new URLSearchParams(loc.search);
+    var fromQuery = query.get('mivax_session');
+
+    if (hash) {
+      var hashParams = new URLSearchParams(hash);
+      var fromHash = hashParams.get('mivax_session');
+      if (fromHash) {
+        hashParams.delete('mivax_session');
+        var rest = hashParams.toString();
+        try { global.history.replaceState(null, '', loc.pathname + loc.search + (rest ? '#' + rest : '')); } catch (e) {}
+        return fromHash;
+      }
+    }
+
+    if (fromQuery) {
+      query.delete('mivax_session');
+      var qs = query.toString();
+      try { global.history.replaceState(null, '', loc.pathname + (qs ? '?' + qs : '') + loc.hash); } catch (e) {}
+      return fromQuery;
+    }
+    return null;
+  }
+
+  var api = {
+    connect: connect,
+    redirect: redirect,
+    sessionFromUrl: sessionFromUrl,
+    version: '1.0.0'
+  };
   global.MivaXConnect = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);
